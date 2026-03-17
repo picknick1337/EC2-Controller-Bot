@@ -12,6 +12,9 @@ ROLE_NAME = os.getenv("AUTHORIZED_ROLE")
 REGION = os.getenv("AWS_REGION")
 ALLOWED_CHANNEL_ID = int(os.getenv("ALLOWED_CHANNEL_ID"))
 
+PERMISSION_DENIED_MESSAGE = "You do not have permission:broken_heart: "
+INCORRECT_CHANNEL_MESSAGE = "This command can only be used in the designated channel:no_entry: "
+
 ec2 = boto3.client(
     "ec2",
     region_name=REGION
@@ -41,32 +44,42 @@ async def server_status(interaction: discord.Interaction):
     
     if not has_role(interaction.user):
         await interaction.response.send_message(
-            "You do not have permission.",
+            PERMISSION_DENIED_MESSAGE,
             ephemeral=True
         )
         return
 
     response = ec2.describe_instances(InstanceIds=[INSTANCE_ID])
     state = response["Reservations"][0]["Instances"][0]["State"]["Name"]
-
-    await interaction.response.send_message(
-        f"Server status: {state}",
-        ephemeral=False
-    )
+    if state == "running":
+        await interaction.response.send_message(
+            f"Server status: **Running**:thumbsup: ",
+            ephemeral=False
+        )
+    elif state == "stopped":
+        await interaction.response.send_message(
+            f"Server status: **Stopped**:thumbsdown: ",
+            ephemeral=False
+        )
+    else:
+        await interaction.response.send_message(
+            f"Server status: **{state.capitalize()}** ",
+            ephemeral=False
+        )
 
 @tree.command(name="start-server", description="Start the EC2 server")
 async def start_server(interaction: discord.Interaction):
 
     if not is_allowed_channel(interaction):
         await interaction.response.send_message(
-            "This command can only be used in the designated channel.",
+            INCORRECT_CHANNEL_MESSAGE,
             ephemeral=True
         )
         return
     
     if not has_role(interaction.user):
         await interaction.response.send_message(
-            "You do not have permission.",
+            PERMISSION_DENIED_MESSAGE,
             ephemeral=True
         )
         return
@@ -78,7 +91,7 @@ async def start_server(interaction: discord.Interaction):
     # If the server is already running, inform the user and do not attempt to start it again
     if state == "running":
         await interaction.response.send_message(
-            "Server is already running.",
+            "Server is already running:bulb: ",
             ephemeral=True
         )
         return
@@ -87,7 +100,7 @@ async def start_server(interaction: discord.Interaction):
     ec2.start_instances(InstanceIds=[INSTANCE_ID])
 
     await interaction.response.send_message(
-        "Server starting...",
+        "Server starting:wrench:...",
         ephemeral=False
     )
 
@@ -97,14 +110,14 @@ async def stop_server(interaction: discord.Interaction):
 
     if not is_allowed_channel(interaction):
         await interaction.response.send_message(
-            "This command can only be used in the designated channel.",
+            INCORRECT_CHANNEL_MESSAGE,
             ephemeral=True
         )
         return
     
     if not has_role(interaction.user):
         await interaction.response.send_message(
-            "You do not have permission.",
+            PERMISSION_DENIED_MESSAGE,
             ephemeral=True
         )
         return
@@ -116,7 +129,7 @@ async def stop_server(interaction: discord.Interaction):
     # If the server is already stopped, inform the user and do not attempt to stop it again
     if state == "stopped":
         await interaction.response.send_message(
-            "Server is already stopped.",
+            "Server is already stopped:sleeping: ",
             ephemeral=True
         )
         return
@@ -124,7 +137,7 @@ async def stop_server(interaction: discord.Interaction):
     ec2.stop_instances(InstanceIds=[INSTANCE_ID])
 
     await interaction.response.send_message(
-        "Server stopping...",
+        "Server stopping:triangular_flag_on_post:...",
         ephemeral=False
     )
 
